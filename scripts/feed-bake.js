@@ -587,6 +587,8 @@ async function fetchSidebarModulesCore(supabase, dormiedData) {
     const { data: changes } = await supabase
       .from('witb_changes')
       .select('player_id, club_type, change_type, detected_at, old_bag_date, witb_players!player_id(name, slug, headshot_url)')
+      // Newest bag first, matching the WITB hub; import order can be weeks off.
+      .order('new_bag_date', { ascending: false, nullsFirst: false })
       .order('detected_at', { ascending: false })
       .limit(60);
     // One label per player, from the most notable row of their latest update.

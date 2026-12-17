@@ -144,7 +144,11 @@ jobs:
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add witb/index.html js/witb-leaders.js witb/players/ scripts/cache/witb-player-ledes.json
+          # Building a player page also rewrites search-index.json and creates
+          # thumbnails and share images. Leaving those unstaged made the rebase
+          # below refuse to run (8 Dec 2026), so nothing was published.
+          git add witb/ js/witb-leaders.js scripts/cache/witb-player-ledes.json images/thumbs/ images/share/
+          git add -u
           if git diff --cached --quiet; then
             echo "No changes — skipping commit"
           else

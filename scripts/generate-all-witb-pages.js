@@ -104,8 +104,24 @@ async function main() {
     if (!fs.existsSync(changedFrom)) throw new Error(`--changed-from file not found: ${changedFrom}`);
     const before = JSON.parse(fs.readFileSync(changedFrom, 'utf8'));
     const nowBag = new Map(players.map(p => [p.slug, p.current_bag_id || null]));
-    slugs = slugs.filter(s => !(s in before) || before[s] !== nowBag.get(s));
-    log(`${slugs.length} player(s) with a new or changed current bag since the snapshot`);
+    const changed = slugs.filter(s => !(s in before) || before[s] !== nowBag.get(s));
+    // Also any page that is missing, or whose baked bag date is behind the
+    // database. On 8 Dec 2026 the crawl stored 14 new bags and then failed to
+    // publish; the next run compared against its own snapshot, saw no change,
+    // and left those pages on the old bag. The page itself is the only record
+    // of what was really published, so compare with that too.
+    const dateOf = new Map(players.map(p => [p.slug, bagDateMap.get(p.current_bag_id)]));
+    const behind = slugs.filter(s => {
+      const want = dateOf.get(s);
+      if (!want || changed.includes(s)) return false;
+      const file = path.join(__dirname, '..', 'witb', 'players', s, 'index.html');
+      if (!fs.existsSync(file)) return true;
+      const m = fs.readFileSync(file, 'utf8').match(/"dateModified":\s*"(\d{4}-\d{2}-\d{2})/);
+      return !m || m[1] < want;
+    });
+    slugs = slugs.filter(s => changed.includes(s) || behind.includes(s));
+    log(`${changed.length} player(s) with a new or changed current bag since the snapshot`);
+    if (behind.length) log(`${behind.length} more whose published page is behind the database: ${behind.join(', ')}`);
     if (!slugs.length) { log('Nothing to rebuild.'); return; }
   }
 

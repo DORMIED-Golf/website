@@ -187,7 +187,11 @@ async function fetchAllData() {
 
   // 5. Recent bag changes (for Widget 3)
   const { data: changes, error: changesErr } = await sb.from('witb_changes')
-    .select('player_id, club_type, change_type, old_value, new_value, detected_at, old_bag_date')
+    .select('player_id, club_type, change_type, old_value, new_value, detected_at, old_bag_date, new_bag_date')
+    // Newest BAG first, not newest import: one crawl can store bags from five
+    // different weeks, and ordering by detected_at put Stenson's 10 Nov bag in
+    // Freshest Bag above Scheffler's 6 Dec one.
+    .order('new_bag_date', { ascending: false, nullsFirst: false })
     .order('detected_at', { ascending: false })
     // 15 was enough for a flat row list but not for six DISTINCT players: a
     // single rebuild can be 5+ changes for one golfer.
@@ -729,9 +733,9 @@ function buildChangesHtml(changes, brands, playerMap, excludePlayerId) {
         + `<span class="witb-move-face witb-move-face--ini" style="display:none">${esc(ini)}</span>`
       : `<span class="witb-move-face witb-move-face--ini">${esc(ini)}</span>`;
 
-    const dates = rows.map(r => r.detected_at).filter(Boolean).sort();
+    const dates = rows.map(r => r.new_bag_date || r.detected_at).filter(Boolean).sort();
     const date  = dates.length
-      ? new Date(dates[dates.length - 1]).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
+      ? new Date(dates[dates.length - 1]).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' })
       : '';
 
     // A debut: every row diffed against the empty bag, so old_bag_date is null.
